@@ -1,0 +1,22 @@
+# Optional systemd unit for hosting pixel_timelapse.py on the Voron Raspberry Pi
+# (Useful only if you ever switch from PC on-demand mode to 24/7 Pi Wi-Fi ADB hosting.)
+# Install:
+#   sudo cp pixel-timelapse.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now pixel-timelapse.service
+
+[Unit]
+Description=Voron 2.4 Pixel 7 Pro Timelapse Daemon
+After=network-online.target moonraker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/timelapse/daemon
+ExecStart=/home/pi/timelapse/daemon/.venv/bin/python /home/pi/timelapse/daemon/pixel_timelapse.py --config /home/pi/timelapse/daemon/config.yaml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

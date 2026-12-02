@@ -1,0 +1,53 @@
+# Voron 2.4 (250mm) — Pixel 7 Pro Timelapse Configuration
+# Copy to config.yaml (Start-Timelapse.bat creates it automatically on first run).
+
+moonraker:
+  host: "printer.local"  # Replace with your Klipper/Moonraker IP or hostname
+  port: 7125
+  auto_toggle_klipper_enabled: true
+  reconnect_min_sec: 2
+  reconnect_max_sec: 15
+
+adb:
+  executable: "adb"
+  serial: ""  # Leave blank for auto-detected USB Pixel, or set "192.168.1.xxx:5555" for Wi-Fi ADB
+  last_wifi_address: ""
+  camera_app: "gcam_mod"  # "gcam_mod" (HDR+ + Pro Controls), "pixel_camera" (stock), or "open_camera"
+  gcam_package: "com.google.android.GoogleCameraEng"  # Auto-filled by Install GCam APK / Auto-Detect
+  gcam_activity: ""  # Auto-resolved via PackageManager if blank
+  custom_package: ""  # Optional custom package override
+  custom_activity: ""
+  camera_dir: "/sdcard/DCIM/Camera"  # Use "/sdcard/DCIM/OpenCamera" for Open Camera
+  shutter_mode: "keyevent"  # "keyevent" or "tap"
+  shutter_keyevent: 24  # Volume Up
+  shutter_tap_xy: ""  # Optional "x,y" screen coordinates if shutter_mode == "tap"
+  keepalive_enabled: true  # Defeats Pixel/GCam ~2m idle auto-close while OLED stays off
+  preprint_keepalive: true  # Also sends 45s keep-alive while camera is open in Studio before Start Recording
+  keepalive_interval_sec: 45.0
+  keepalive_keyevent: 59  # KEYCODE_SHIFT_LEFT (non-destructive); 0 disables keyevent
+  relaunch_warmup_sec: 1.5
+  pending_flush_timeout_sec: 30.0
+  test_snap_timeout_sec: 18.0
+  delete_after_pull: true
+  post_end_grace_sec: 5.0
+  auto_off_oled: false
+
+output:
+  base_dir: "%USERPROFILE%/Videos/Voron"
+  preserve_sensor_aspect: false  # false = 3840x2160 16:9 center-crop; true = native 4080x3072 (4:3)
+  fps: 30
+  crf: 15
+  deflicker: false  # Optional FFmpeg deflicker pass (mode=pm)
+  deflicker_size: 5
+  ffmpeg_executable: "ffmpeg"
+  encode_video: true
+
+slider:
+  enabled: false
+  webhook_url: ""  # Future ESP32 / Fysetc Spider slider: e.g. "http://192.168.1.xxx/step"
+  timeout_sec: 5.0
+  fail_open: true
+
+runtime:
+  pid_file: "%TEMP%/voron-pixel-timelapse.pid"
+  stop_file: "%TEMP%/voron-pixel-timelapse.stop"

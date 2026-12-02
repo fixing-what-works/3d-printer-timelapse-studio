@@ -1,0 +1,26 @@
+# Local runtime config & user-saved presets
+daemon/config.yaml
+presets/profiles.json
+
+# Python virtual environments & caches
+daemon/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Captured stills, videos & scratch outputs
+output/
+*.mp4
+*.mov
+*.jpg
+*.jpeg
+*.dng
+
+# Secrets & OS metadata
+.env
+*secret*
+*token*
+*.key
+.DS_Store
+Thumbs.db
