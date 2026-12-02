@@ -18,7 +18,7 @@ Built and battle-tested on a **Voron 2.4 (250mm) + Google Pixel 7 Pro**, and sha
   - **USB & Wi-Fi ADB** management (including Android 11+ wireless pairing)
   - **OLED-Off Framing** via `scrcpy --turn-screen-off --stay-awake` (prevents OLED burn-in and reduces heat)
   - **Open Camera XML Preset** pull/push + **GCam APK** ADB installer/detector
-  - **4K H.264 MP4 Assembly** via `ffmpeg` (16:9 4K center-crop or 4:3 native, EXIF auto-rotation, optional deflicker pass)
+  - **4K H.264 MP4 Assembly** via `ffmpeg` (BT.709 TV-range color normalization, 16:9 4K center-crop or 4:3 native, EXIF auto-rotation, optional deflicker pass)
   - **Motorized Slider Webhook** hook (`slider.webhook_url`) before each shutter trigger
 
 ---
@@ -91,7 +91,7 @@ Full instructions are in [`docs/SETUP.md`](./docs/SETUP.md). In short:
 ├── presets/opencamera/              # Example Open Camera XML preset
 ├── scripts/windows/                 # ADB/deps setup, scrcpy framing & GCam APK helper
 ├── deploy/                          # Optional Linux systemd service
-└── tests/                           # Pytest unit test suite (44 tests)
+└── tests/                           # Pytest unit test suite (46 tests)
 ```
 
 ---

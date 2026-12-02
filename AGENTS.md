@@ -15,8 +15,8 @@ Slicer ("Before layer change": PIXEL_TIMELAPSE_SNAP)
   ▼
 Klipper (`klipper/pixel_timelapse.cfg`)
   ├─ PIXEL_PRINT_START    ──▶ RESPOND PREFIX="PIXEL_CAM" MSG="START ..."
-  ├─ PIXEL_TIMELAPSE_SNAP ──▶ optional retract/Z-hop/park ─▶ RESPOND PREFIX="PIXEL_CAM" MSG="SNAP layer=N" ─▶ dwell ─▶ unpark
-  └─ PIXEL_PRINT_END      ──▶ RESPOND PREFIX="PIXEL_CAM" MSG="SNAP final=1" ─▶ dwell ─▶ RESPOND PREFIX="PIXEL_CAM" MSG="END"
+  ├─ PIXEL_TIMELAPSE_SNAP ──▶ optional retract/Z-hop/park ─▶ settle ─▶ RESPOND PREFIX="PIXEL_CAM" MSG="SNAP layer=N" ─▶ dwell ─▶ unpark
+  └─ PIXEL_PRINT_END      ──▶ settle ─▶ RESPOND PREFIX="PIXEL_CAM" MSG="SNAP final=1" ─▶ dwell ─▶ RESPOND PREFIX="PIXEL_CAM" MSG="END"
   │
   ▼  Moonraker WebSocket (`notify_gcode_response` + `notify_status_update`)
 Async Daemon (`daemon/pixel_timelapse.py` — `TimelapseDaemon`)
@@ -58,7 +58,7 @@ Desktop Studio GUI (`app/timelapse_app.py` — `TimelapseStudioApp`)
 | `scripts/windows/frame-camera.ps1` | Launches `scrcpy --turn-screen-off --stay-awake` without relaunching an already-focused camera (preserves manual Pro Controls). |
 | `scripts/windows/install-gcam-apk.ps1` | Installs or auto-detects modded GCam APKs via ADB and writes package/activity into `daemon/config.yaml`. |
 | `deploy/pixel-timelapse.service` | Optional systemd unit for running `pixel_timelapse.py` 24/7 on a Linux/Raspberry Pi host. |
-| `tests/test_app_helpers.py` & `tests/test_daemon.py` | Unit test suite (38 tests) covering EXIF/drift math, validation, FFmpeg commands, Moonraker parsing, ADB USB/Wi-Fi switching, and session lifecycle. |
+| `tests/test_app_helpers.py` & `tests/test_daemon.py` | Unit test suite (46 tests) covering EXIF/drift math, validation, FFmpeg commands, Moonraker parsing, ADB USB/Wi-Fi switching, and session lifecycle. |
 
 ---
 
@@ -70,7 +70,7 @@ Examples: Voron 2.4 300mm / 350mm, Voron Trident, Voron 0.2, RatRig V-Core, Crea
 1. **Klipper macros (`klipper/pixel_timelapse.cfg`)**:
    - Update `variable_park_x` and `variable_park_y` to a safe corner inside your `stepper_x` / `stepper_y` `position_max` (for example `290.0` on a 300mm bed, `340.0` on a 350mm bed, `115.0` on a V0.2 120mm bed, or `10.0, 200.0` depending on camera placement).
    - Tune `variable_retract` and `variable_retract_speed`: keep mid-print retractions short (`0.6–1.0 mm`) on direct-drive all-metal hotends to prevent heatbreak clogs; Bowden extruders may need `3.0–5.0 mm`.
-   - Adjust `variable_travel_speed` and `variable_dwell_ms` for your printer's acceleration and frame settle time.
+   - Adjust `variable_travel_speed`, `variable_settle_ms` (pre-`SNAP` vibration settle), and `variable_dwell_ms` (post-`SNAP` shutter dwell) for your printer's acceleration and camera pipeline.
 2. **UI capture profiles & validation (`app/app_helpers.py`)**:
    - Update `DEFAULT_PROFILES` (`park_x`, `park_y`, `retract`, `z_hop`, `dwell_ms`).
    - Check `validate_capture_settings()` — currently `park_x` and `park_y` allow `0.0..500.0` mm; adjust if adapting to a >500mm printer or clamp to the target bed size.

@@ -28,7 +28,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\setup-pixel-adb.ps1 -
    | `variable_retract` | `0.8` mm | Keep short (`0.6–1.0 mm`) on direct-drive all-metal hotends to avoid heatbreak jams; Bowden extruders typically use `3.0–5.0 mm`. |
    | `variable_z_hop` | `0.4` mm | Vertical lift before parking (automatically clamped to `axis_maximum.z`). |
    | `variable_travel_speed` | `300.0` mm/s | Toolhead park/return travel speed (`200–350 mm/s` depending on printer limits). |
-   | `variable_dwell_ms` | `800` ms | Wait time after parking for vibration to settle and the phone shutter to fire. |
+   | `variable_settle_ms` | `450` ms | Pre-snap settle pause after parking (before `SNAP` fires) so gantry vibration dies down and HDR+ ZSL buffers fill with stationary frames. |
+   | `variable_dwell_ms` | `800` ms | Post-`SNAP` dwell time to allow the phone shutter to fire before unparking. |
 3. **Include it in `printer.cfg`**:
    ```ini
    [include pixel_timelapse.cfg]
@@ -103,7 +104,7 @@ Add a single line (`PIXEL_TIMELAPSE_SNAP`) to your slicer's layer-change G-code 
 
 | Backend | Best For | Key Setup Notes |
 | :--- | :--- | :--- |
-| **GCam Mod** (`gcam_mod`, default) | Pixel phones needing HDR+ **plus** locked ISO / Shutter / Focus / WB | Install a BSG MGC or BigKaka AGC build (via the **Install GCam APK** button in the Studio **Camera** tab or `scripts\windows\install-gcam-apk.ps1`). Enable **Pro Controls**, lock **MF / ISO / Shutter / WB**, set **Volume Key → Shutter**, and disable **Top Shot / Macro Focus / Auto Night Sight / Ultra HDR**. |
+| **GCam Mod** (`gcam_mod`, default) | Pixel phones needing HDR+ **plus** locked ISO / Shutter / Focus / WB | Install a BSG MGC or BigKaka AGC build (via the **Install GCam APK** button in the Studio **Camera** tab or `scripts\windows\install-gcam-apk.ps1`). Enable **Pro Controls**, use the **native 1.0× lens** (avoid digital zoom for lowest noise), lock **MF / ISO / Shutter / WB**, set **Volume Key → Shutter**, and disable **Top Shot / Macro Focus / Auto Night Sight / Ultra HDR**. |
 | **Pixel Camera** (`pixel_camera`) | Quick stock setup | Set Volume Key → Shutter, disable Top Shot / Motion / Auto Night Sight, and long-press the build plate in the viewfinder to lock AE/AF. |
 | **Open Camera** (`open_camera`) | Any Android phone, full manual Camera2 control | Enable **Camera2 API**, lock Focus (`MF`), ISO, Shutter, and White Balance, and set **Volume keys → Take photo**. You can back up/restore XML presets in `presets\opencamera\` from the Studio UI. |
 

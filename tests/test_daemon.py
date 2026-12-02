@@ -95,6 +95,12 @@ def test_verify_pulled_files(tmp_path: Path) -> None:
 def test_build_ffmpeg_command_aspects(tmp_path: Path) -> None:
     concat_file = tmp_path / "frames.txt"
     out_mp4 = tmp_path / "master_4K.mp4"
+    scale_flags = "flags=lanczos:in_range=full:out_range=tv:out_color_matrix=bt709"
+    color_tail = (
+        "setsar=1,"
+        "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
+        "format=yuv420p"
+    )
 
     cmd_16_9 = pt.build_ffmpeg_command(
         concat_file,
@@ -104,10 +110,20 @@ def test_build_ffmpeg_command_aspects(tmp_path: Path) -> None:
         preserve_sensor_aspect=False,
     )
     vf_16_9 = cmd_16_9[cmd_16_9.index("-vf") + 1]
-    assert "3840:2160" in vf_16_9
-    assert "crop=3840:2160" in vf_16_9
+    assert vf_16_9 == (
+        f"scale=3840:2160:force_original_aspect_ratio=increase:{scale_flags},"
+        f"crop=3840:2160,{color_tail}"
+    )
     assert "-crf" in cmd_16_9 and "15" in cmd_16_9
     assert "+faststart" in cmd_16_9
+    for flag, val in (
+        ("-color_range", "tv"),
+        ("-colorspace", "bt709"),
+        ("-color_primaries", "bt709"),
+        ("-color_trc", "bt709"),
+    ):
+        idx = cmd_16_9.index(flag)
+        assert cmd_16_9[idx + 1] == val
 
     cmd_4_3 = pt.build_ffmpeg_command(
         concat_file,
@@ -117,7 +133,7 @@ def test_build_ffmpeg_command_aspects(tmp_path: Path) -> None:
         preserve_sensor_aspect=True,
     )
     vf_4_3 = cmd_4_3[cmd_4_3.index("-vf") + 1]
-    assert vf_4_3 == "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    assert vf_4_3 == f"scale=trunc(iw/2)*2:trunc(ih/2)*2:{scale_flags},{color_tail}"
 
 
 def test_exif_orientation_ffmpeg_filters(tmp_path: Path) -> None:
@@ -128,6 +144,12 @@ def test_exif_orientation_ffmpeg_filters(tmp_path: Path) -> None:
 
     concat_file = tmp_path / "frames.txt"
     out_mp4 = tmp_path / "master_4K.mp4"
+    scale_flags = "flags=lanczos:in_range=full:out_range=tv:out_color_matrix=bt709"
+    color_tail = (
+        "setsar=1,"
+        "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
+        "format=yuv420p"
+    )
 
     cmd_portrait_crop = pt.build_ffmpeg_command(
         concat_file,
@@ -138,7 +160,8 @@ def test_exif_orientation_ffmpeg_filters(tmp_path: Path) -> None:
         exif_orientation=6,
     )
     assert cmd_portrait_crop[cmd_portrait_crop.index("-vf") + 1] == (
-        "transpose=1,scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840"
+        f"transpose=1,scale=2160:3840:force_original_aspect_ratio=increase:{scale_flags},"
+        f"crop=2160:3840,{color_tail}"
     )
 
     cmd_portrait_native = pt.build_ffmpeg_command(
@@ -150,7 +173,7 @@ def test_exif_orientation_ffmpeg_filters(tmp_path: Path) -> None:
         exif_orientation=6,
     )
     assert cmd_portrait_native[cmd_portrait_native.index("-vf") + 1] == (
-        "transpose=1,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        f"transpose=1,scale=trunc(iw/2)*2:trunc(ih/2)*2:{scale_flags},{color_tail}"
     )
 
     cmd_upside_down = pt.build_ffmpeg_command(
@@ -162,7 +185,8 @@ def test_exif_orientation_ffmpeg_filters(tmp_path: Path) -> None:
         exif_orientation=3,
     )
     assert cmd_upside_down[cmd_upside_down.index("-vf") + 1] == (
-        "hflip,vflip,scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160"
+        f"hflip,vflip,scale=3840:2160:force_original_aspect_ratio=increase:{scale_flags},"
+        f"crop=3840:2160,{color_tail}"
     )
 
 
@@ -864,3 +888,96 @@ def test_prepare_ffmpeg_frames_stages_only_mpf_jpegs(tmp_path: Path) -> None:
     assert out_mixed[1].read_bytes() == plain_bytes
     # Original file on disk must remain untouched
     assert mpf_path.read_bytes() == mpf_bytes
+
+
+def test_capture_sequential_frames_waits_for_each_shot_before_next_shutter() -> None:
+    ctrl = pt.AdbController({"camera_app": "gcam_mod"})
+    events: list[str] = []
+    shot_idx = 0
+
+    async def fake_list() -> set[str]:
+        events.append(f"list:{shot_idx}")
+        if shot_idx == 0:
+            return {"OLD.jpg"}
+        return {"OLD.jpg", "PXL_1.PORTRAIT.ORIGINAL.jpg", "PXL_1.PORTRAIT.jpg"}
+
+    async def fake_shutter() -> bool:
+        nonlocal shot_idx
+        shot_idx += 1
+        events.append(f"shutter:{shot_idx}")
+        return True
+
+    async def fake_wait(
+        baseline: set[str],
+        *,
+        expected_new: int = 1,
+        timeout_sec: float = 18.0,
+        pending_grace_sec: float = 15.0,
+        poll_sec: float = 0.4,
+        deduplicate_portrait: bool = True,
+    ) -> list[str]:
+        events.append(f"wait:{shot_idx}")
+        if shot_idx == 1:
+            return ["PXL_1.PORTRAIT.ORIGINAL.jpg", "PXL_1.PORTRAIT.jpg"]
+        return ["PXL_2.PORTRAIT.ORIGINAL.jpg", "PXL_2.PORTRAIT.jpg"]
+
+    ctrl.list_camera_files = fake_list  # type: ignore[method-assign]
+    ctrl.trigger_shutter = fake_shutter  # type: ignore[method-assign]
+    ctrl.wait_for_new_frames = fake_wait  # type: ignore[method-assign]
+
+    primary, raw_all = asyncio.run(ctrl.capture_sequential_frames(2, inter_shot_delay_sec=0.0))
+    assert events == ["list:0", "shutter:1", "wait:1", "list:1", "shutter:2", "wait:2"]
+    assert primary == ["PXL_1.PORTRAIT.jpg", "PXL_2.PORTRAIT.jpg"]
+    assert raw_all == [
+        "PXL_1.PORTRAIT.ORIGINAL.jpg",
+        "PXL_1.PORTRAIT.jpg",
+        "PXL_2.PORTRAIT.ORIGINAL.jpg",
+        "PXL_2.PORTRAIT.jpg",
+    ]
+
+    # Early stop when Shot 1 returns no frames (does not fire Shot 2)
+    ctrl_fail = pt.AdbController({"camera_app": "gcam_mod"})
+    fail_events: list[str] = []
+
+    async def fake_list_empty() -> set[str]:
+        fail_events.append("list")
+        return set()
+
+    async def fake_shutter_fail() -> bool:
+        fail_events.append("shutter")
+        return True
+
+    async def fake_wait_empty(*_args: object, **_kwargs: object) -> list[str]:
+        fail_events.append("wait")
+        return []
+
+    ctrl_fail.list_camera_files = fake_list_empty  # type: ignore[method-assign]
+    ctrl_fail.trigger_shutter = fake_shutter_fail  # type: ignore[method-assign]
+    ctrl_fail.wait_for_new_frames = fake_wait_empty  # type: ignore[method-assign]
+
+    primary_fail, raw_fail = asyncio.run(ctrl_fail.capture_sequential_frames(2, inter_shot_delay_sec=0.0))
+    assert fail_events == ["list", "shutter", "wait"]
+    assert primary_fail == []
+    assert raw_fail == []
+
+
+def test_klipper_macro_pre_snap_settle_order() -> None:
+    cfg_path = Path(__file__).resolve().parents[1] / "klipper" / "pixel_timelapse.cfg"
+    text = cfg_path.read_text(encoding="utf-8")
+
+    assert "variable_settle_ms:" in text
+    assert '{% if "SETTLE_MS" in params %}' in text
+
+    snap_block = text.split("[gcode_macro PIXEL_TIMELAPSE_SNAP]", 1)[1].split("[gcode_macro PIXEL_PRINT_END]", 1)[0]
+    m400_idx = snap_block.index("M400")
+    settle_idx = snap_block.index("G4 P{cfg.settle_ms|int}")
+    snap_idx = snap_block.index('RESPOND PREFIX="PIXEL_CAM" MSG="SNAP layer={next_layer}"')
+    dwell_idx = snap_block.index("G4 P{cfg.dwell_ms|int}")
+    assert m400_idx < settle_idx < snap_idx < dwell_idx
+
+    end_block = text.split("[gcode_macro PIXEL_PRINT_END]", 1)[1]
+    end_m400 = end_block.index("M400")
+    end_settle = end_block.index("G4 P{cfg.settle_ms|int}")
+    end_snap = end_block.index('RESPOND PREFIX="PIXEL_CAM" MSG="SNAP final=1"')
+    end_dwell = end_block.index("G4 P{cfg.dwell_ms|int}")
+    assert end_m400 < end_settle < end_snap < end_dwell

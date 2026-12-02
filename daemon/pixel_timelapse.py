@@ -559,12 +559,21 @@ def build_ffmpeg_command(
     if orient_filter:
         filters.append(orient_filter)
 
+    scale_flags = "flags=lanczos:in_range=full:out_range=tv:out_color_matrix=bt709"
     if preserve_sensor_aspect:
-        filters.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+        filters.append(f"scale=trunc(iw/2)*2:trunc(ih/2)*2:{scale_flags}")
     elif exif_orientation in {5, 6, 7, 8}:
-        filters.append("scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840")
+        filters.append(f"scale=2160:3840:force_original_aspect_ratio=increase:{scale_flags},crop=2160:3840")
     else:
-        filters.append("scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160")
+        filters.append(f"scale=3840:2160:force_original_aspect_ratio=increase:{scale_flags},crop=3840:2160")
+
+    filters.extend(
+        [
+            "setsar=1",
+            "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+            "format=yuv420p",
+        ]
+    )
 
     if deflicker:
         window = max(2, int(deflicker_size))
@@ -593,6 +602,14 @@ def build_ffmpeg_command(
         str(crf),
         "-pix_fmt",
         "yuv420p",
+        "-color_range",
+        "tv",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
         "-r",
         str(fps),
         "-movflags",
@@ -1111,6 +1128,44 @@ class AdbController:
             if now >= max_deadline or (now >= base_deadline and not pending):
                 return latest
             await asyncio.sleep(poll_sec)
+
+    async def capture_sequential_frames(
+        self,
+        count: int = 2,
+        *,
+        timeout_sec: float = 18.0,
+        pending_grace_sec: float = 15.0,
+        inter_shot_delay_sec: float = 1.0,
+        poll_sec: float = 0.4,
+        on_frame_captured: Callable[[int, int, str], None] | None = None,
+    ) -> tuple[list[str], list[str]]:
+        """Trigger and wait for `count` shots sequentially so slow Portrait/HDR+ modes never drop shutter 2.
+
+        Returns `(primary_frames, all_raw_new_files)`.
+        """
+        primary_frames: list[str] = []
+        all_raw_new: list[str] = []
+        for idx in range(1, max(1, count) + 1):
+            baseline = await self.list_camera_files()
+            if not await self.trigger_shutter():
+                break
+            raw_new = await self.wait_for_new_frames(
+                baseline,
+                expected_new=1,
+                timeout_sec=timeout_sec,
+                pending_grace_sec=pending_grace_sec,
+                poll_sec=poll_sec,
+            )
+            all_raw_new.extend(raw_new)
+            primary = deduplicate_portrait_pairs(raw_new)
+            if not primary:
+                break
+            primary_frames.append(primary[-1])
+            if on_frame_captured is not None:
+                on_frame_captured(idx, count, primary[-1])
+            if idx < count and inter_shot_delay_sec > 0:
+                await asyncio.sleep(inter_shot_delay_sec)
+        return (primary_frames, list(dict.fromkeys(all_raw_new)))
 
     async def wait_for_pending_flush(
         self,

@@ -2361,25 +2361,28 @@ class TimelapseStudioApp(ctk.CTk):
             try:
                 async def _exec() -> None:
                     adb = self._get_adb()
-                    before = await adb.list_camera_files()
                     focused, _win = await adb.is_camera_focused()
                     if not focused:
                         await adb.launch_camera(wake_screen=not oled_off)
                         if oled_off:
                             self._oled_ctrl.reassert_off(serial=adb.serial)
                         await asyncio.sleep(1.2)
-                    await adb.trigger_shutter()
-                    await asyncio.sleep(1.2)
-                    await adb.trigger_shutter()
                     adb_cfg = self.config_data.get("adb", {})
                     base_timeout = max(15.0, float(adb_cfg.get("test_snap_timeout_sec", 18.0)))
-                    raw_new = await adb.wait_for_new_frames(
-                        before,
-                        expected_new=2,
-                        timeout_sec=base_timeout * 1.5,
-                        pending_grace_sec=20.0,
+                    pending_grace = max(15.0, float(adb_cfg.get("pending_flush_timeout_sec", 30.0)) / 2.0)
+                    primary_files, raw_new = await adb.capture_sequential_frames(
+                        2,
+                        timeout_sec=base_timeout,
+                        pending_grace_sec=pending_grace,
+                        inter_shot_delay_sec=1.0,
+                        on_frame_captured=lambda i, n, name: LOG.info(
+                            "Flicker test: frame %d/%d captured (%s)%s",
+                            i,
+                            n,
+                            name,
+                            " — capturing next..." if i < n else ".",
+                        ),
                     )
-                    primary_files = pt.deduplicate_portrait_pairs(raw_new)
                     if len(primary_files) < 2:
                         still_pending = pt.has_pending_files(await adb.list_camera_files())
                         if still_pending:
