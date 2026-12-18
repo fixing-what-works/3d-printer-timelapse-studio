@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
+import urllib.request
 from pathlib import Path
 from typing import Any
+
+APP_VERSION = "1.0.0"
+GITHUB_REPO = "fixing-what-works/3d-printer-timelapse-studio"
+GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 
 import yaml
 from PIL import Image, ImageStat
@@ -534,3 +541,58 @@ def settings_differ(current: dict[str, Any], saved: dict[str, Any]) -> bool:
         if bool(current.get(k, False)) != bool(saved.get(k, False)):
             return True
     return False
+
+
+def parse_semver(version: str) -> tuple[int, ...]:
+    """Parse a semantic version string like 'v1.2.3' or '1.0.0-beta' into an int tuple."""
+    cleaned = str(version or "").strip()
+    if cleaned.startswith(("v", "V")):
+        cleaned = cleaned[1:]
+    cleaned = re.split(r"[-+]", cleaned, maxsplit=1)[0].strip()
+    if not cleaned:
+        return ()
+    parts = cleaned.split(".")
+    if any(not p.isdigit() for p in parts):
+        return ()
+    return tuple(int(p) for p in parts)
+
+
+def is_newer_version(latest: str, current: str = APP_VERSION) -> bool:
+    """Return True when `latest` represents a strictly newer version than `current`."""
+    latest_t = parse_semver(latest)
+    current_t = parse_semver(current)
+    if not latest_t or not current_t:
+        return False
+    width = max(len(latest_t), len(current_t))
+    latest_pad = latest_t + (0,) * (width - len(latest_t))
+    current_pad = current_t + (0,) * (width - len(current_t))
+    return latest_pad > current_pad
+
+
+def check_latest_github_release(
+    current_version: str = APP_VERSION,
+    *,
+    api_url: str = GITHUB_LATEST_RELEASE_API,
+    timeout_sec: float = 4.0,
+) -> dict[str, str] | None:
+    """Check GitHub Releases API once; returns {'tag', 'version', 'url'} if newer, else None."""
+    try:
+        req = urllib.request.Request(
+            api_url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"3D-Printer-Timelapse-Studio/{current_version}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        data = json.loads(raw)
+        if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
+            return None
+        tag = str(data.get("tag_name", "")).strip()
+        if not is_newer_version(tag, current_version):
+            return None
+        url = str(data.get("html_url", "")).strip() or GITHUB_RELEASES_URL
+        return {"tag": tag, "version": tag.lstrip("vV"), "url": url}
+    except Exception:
+        return None

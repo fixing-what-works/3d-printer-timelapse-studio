@@ -477,3 +477,74 @@ def test_ui_theme_icon_generation(tmp_path: Path) -> None:
 
     ico = ui.save_window_ico(tmp_path / "studio.ico")
     assert ico.is_file() and ico.stat().st_size > 100
+
+
+def test_version_parsing_and_update_check(monkeypatch) -> None:
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+
+    assert ah.parse_semver("1.0.0") == (1, 0, 0)
+    assert ah.parse_semver("v1.2.10") == (1, 2, 10)
+    assert ah.parse_semver("V2.0.0-beta.1") == (2, 0, 0)
+    assert ah.parse_semver("bad") == ()
+
+    assert ah.is_newer_version("v1.0.10", "1.0.2") is True
+    assert ah.is_newer_version("v1.0.0", "1.0.0") is False
+    assert ah.is_newer_version("v0.9.9", "1.0.0") is False
+    assert ah.is_newer_version("invalid", "1.0.0") is False
+
+    class _FakeResp:
+        def __init__(self, payload: dict) -> None:
+            self._buf = io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+        def read(self) -> bytes:
+            return self._buf.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda _req, timeout=4.0: _FakeResp(
+            {
+                "tag_name": "v1.1.0",
+                "html_url": "https://github.com/fixing-what-works/3d-printer-timelapse-studio/releases/tag/v1.1.0",
+                "draft": False,
+                "prerelease": False,
+            }
+        ),
+    )
+    info = ah.check_latest_github_release("1.0.0")
+    assert info == {
+        "tag": "v1.1.0",
+        "version": "1.1.0",
+        "url": "https://github.com/fixing-what-works/3d-printer-timelapse-studio/releases/tag/v1.1.0",
+    }
+
+    # Same version or prerelease -> None
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda _req, timeout=4.0: _FakeResp({"tag_name": "v1.0.0", "draft": False, "prerelease": False}),
+    )
+    assert ah.check_latest_github_release("1.0.0") is None
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda _req, timeout=4.0: _FakeResp({"tag_name": "v2.0.0", "draft": False, "prerelease": True}),
+    )
+    assert ah.check_latest_github_release("1.0.0") is None
+
+    # Network error -> silent None
+    def _boom(_req, timeout=4.0):
+        raise urllib.error.URLError("offline")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _boom)
+    assert ah.check_latest_github_release("1.0.0") is None

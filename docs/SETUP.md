@@ -137,6 +137,13 @@ Before running a multi-hour print, validate the whole chain on a quick ~10-minut
 
 ---
 
+## 7. Updating
+
+- **If you installed via `git clone`** (recommended): double-click **`Update-Studio.bat`** (or run `git pull --ff-only`). Your gitignored `daemon/config.yaml` and `presets/profiles.json` are preserved, and `3D-Printer-Timelapse-Studio.bat` installs any new Python requirements on next launch.
+- **Release notifications**: When a newer tagged release is published on GitHub, a subtle **`Update vX.Y.Z ↗`** badge appears in the Studio header linking directly to the release notes.
+
+---
+
 ## Troubleshooting
 
 - **Phone shows `unauthorized` in ADB**: Unlock the phone screen, unplug/replug USB, and accept the RSA debugging dialog.

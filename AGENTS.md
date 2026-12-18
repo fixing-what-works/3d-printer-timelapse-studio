@@ -44,6 +44,7 @@ Desktop Studio GUI (`app/timelapse_app.py` — `TimelapseStudioApp`)
 | File | Responsibility |
 | :--- | :--- |
 | `3D-Printer-Timelapse-Studio.bat` | Main Windows desktop launcher: creates `daemon/config.yaml` from `config.example.yaml`, bootstraps `daemon/.venv`, installs `requirements.txt`, starts `app/timelapse_app.py` via `pythonw.exe`. |
+| `Update-Studio.bat` | Fast-forward `git pull` updater for `git clone` installs (preserves gitignored `daemon/config.yaml` and `presets/profiles.json`). |
 | `Start-Timelapse.bat` / `Stop-Timelapse.bat` | Optional headless daemon launchers using PID & stop files in `%TEMP%`. |
 | `app/timelapse_app.py` | `CustomTkinter` desktop UI (`TimelapseStudioApp`), status cards, live preview, EXIF/drift diagnostics, profile/capture controls, ADB/Moonraker device tab, log console. |
 | `app/app_helpers.py` | Pure helper functions & unit-tested logic: `DEFAULT_PROFILES`, `extract_exif_summary()`, `format_exif_strip()`, `compare_exif_drift()`, `build_klipper_config_gcode()`, `validate_capture_settings()`, `load_profiles()` / `save_profiles()`. |
@@ -58,7 +59,7 @@ Desktop Studio GUI (`app/timelapse_app.py` — `TimelapseStudioApp`)
 | `scripts/windows/frame-camera.ps1` | Launches `scrcpy --turn-screen-off --stay-awake` without relaunching an already-focused camera (preserves manual Pro Controls). |
 | `scripts/windows/install-gcam-apk.ps1` | Installs or auto-detects modded GCam APKs via ADB and writes package/activity into `daemon/config.yaml`. |
 | `deploy/pixel-timelapse.service` | Optional systemd unit for running `pixel_timelapse.py` 24/7 on a Linux/Raspberry Pi host. |
-| `tests/test_app_helpers.py` & `tests/test_daemon.py` | Unit test suite (46 tests) covering EXIF/drift math, validation, FFmpeg commands, Moonraker parsing, ADB USB/Wi-Fi switching, and session lifecycle. |
+| `tests/test_app_helpers.py` & `tests/test_daemon.py` | Unit test suite (47 tests) covering EXIF/drift math, validation, FFmpeg commands, Moonraker parsing, ADB USB/Wi-Fi switching, and session lifecycle. |
 
 ---
 

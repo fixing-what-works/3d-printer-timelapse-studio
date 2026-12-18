@@ -138,6 +138,7 @@ class TimelapseStudioApp(ctk.CTk):
         self._oled_is_off = False
         self._camera_focused = False
         self._last_preprint_keepalive_ts = 0.0
+        self._update_info: dict[str, str] | None = None
 
         self._setup_logging()
         self._build_ui()
@@ -152,6 +153,8 @@ class TimelapseStudioApp(ctk.CTk):
 
         if auto_close_ms and auto_close_ms > 0:
             self.after(auto_close_ms, self.on_close)
+        else:
+            self.after(2000, self._check_for_updates_async)
 
     def _ensure_config_exists(self) -> None:
         if not self.config_path.exists():
@@ -188,6 +191,22 @@ class TimelapseStudioApp(ctk.CTk):
 
     def _open_brand_website(self) -> None:
         webbrowser.open(ui.BRAND_URL)
+
+    def _open_update_release(self) -> None:
+        url = (self._update_info or {}).get("url") or ah.GITHUB_RELEASES_URL
+        webbrowser.open(url)
+        LOG.info("Opening GitHub release page (%s). If you cloned with Git, run Update-Studio.bat (git pull) to update.", url)
+
+    def _check_for_updates_async(self) -> None:
+        if self._closing:
+            return
+
+        def _worker() -> None:
+            info = ah.check_latest_github_release()
+            if info and not self._closing:
+                self.ui_queue.put(("update_available", info))
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _build_header(self) -> None:
         hdr = ctk.CTkFrame(
@@ -237,6 +256,26 @@ class TimelapseStudioApp(ctk.CTk):
         brand_link.pack(side="left", padx=(10, 0))
         brand_link.bind("<Enter>", lambda _e: brand_link.configure(border_color=ui.ACCENT, text_color=ui.ACCENT_HOVER))
         brand_link.bind("<Leave>", lambda _e: brand_link.configure(border_color=ui.BORDER_STRONG, text_color=ui.ACCENT))
+
+        ctk.CTkLabel(
+            title_top,
+            text=f"v{ah.APP_VERSION}",
+            font=ui.mono_font(10),
+            text_color=ui.TEXT_MUTED,
+        ).pack(side="left", padx=(8, 0))
+
+        self.btn_update_badge = ctk.CTkButton(
+            title_top,
+            text="",
+            width=120,
+            height=22,
+            fg_color=ui.ACCENT,
+            hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
+            font=ui.mono_font(10, "bold"),
+            corner_radius=4,
+            command=self._open_update_release,
+        )
 
         self.lbl_output_path = ctk.CTkLabel(
             title_col,
@@ -3217,6 +3256,15 @@ class TimelapseStudioApp(ctk.CTk):
                 self.var_pixel_xml.set(names[0])
             elif kind == "refresh_local_xml":
                 self._refresh_preset_lists_local()
+            elif kind == "update_available":
+                self._update_info = payload
+                tag = str(payload.get("tag", "")).strip()
+                self.btn_update_badge.configure(
+                    text=f"Update {tag} ↗",
+                    width=max(108, len(tag) * 7 + 62),
+                )
+                self.btn_update_badge.pack(side="left", padx=(8, 0))
+                LOG.info("Update available: %s (%s)", tag, payload.get("url", ""))
 
         self.after(150, self._drain_ui_queue)
 

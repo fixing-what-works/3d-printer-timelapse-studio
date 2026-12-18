@@ -56,6 +56,11 @@ This repo includes a detailed [`AGENTS.md`](./AGENTS.md) mapping every file, con
 
 Full instructions are in [`docs/SETUP.md`](./docs/SETUP.md). In short:
 
+0. **Clone the Repository** (recommended so `Update-Studio.bat` can pull future updates without touching your `daemon/config.yaml`):
+   ```powershell
+   git clone https://github.com/fixing-what-works/3d-printer-timelapse-studio.git
+   cd 3d-printer-timelapse-studio
+   ```
 1. **Install Windows Prerequisites** (Python 3.10+, `adb`, `scrcpy`, `ffmpeg`):
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\windows\setup-pixel-adb.ps1 -InstallDeps
@@ -83,6 +88,7 @@ Full instructions are in [`docs/SETUP.md`](./docs/SETUP.md). In short:
 ├── README.md
 ├── docs/SETUP.md                    # Step-by-step setup & troubleshooting guide
 ├── 3D-Printer-Timelapse-Studio.bat  # Desktop GUI launcher (auto-bootstraps venv)
+├── Update-Studio.bat                # Pulls latest Git updates while keeping local config
 ├── Start-Timelapse.bat              # Headless daemon launcher
 ├── Stop-Timelapse.bat               # Clean headless stop
 ├── app/                             # CustomTkinter desktop UI, helpers & theme
@@ -91,7 +97,7 @@ Full instructions are in [`docs/SETUP.md`](./docs/SETUP.md). In short:
 ├── presets/opencamera/              # Example Open Camera XML preset
 ├── scripts/windows/                 # ADB/deps setup, scrcpy framing & GCam APK helper
 ├── deploy/                          # Optional Linux systemd service
-└── tests/                           # Pytest unit test suite (46 tests)
+└── tests/                           # Pytest unit test suite (47 tests)
 ```
 
 ---
