@@ -444,11 +444,33 @@ def test_validate_capture_settings_and_dirty_diff() -> None:
 
 
 def test_ui_theme_icon_generation(tmp_path: Path) -> None:
+    import json
     import ui_theme as ui
+
+    assert ui.BG_BASE == "#0e0d0c"
+    assert ui.ACCENT == "#f0741f"
+    assert ui.ACCENT_TEXT == "#141311"
+    assert ui.BRAND_URL == "https://fixingwhatworks.com"
 
     img = ui.create_app_icon_image(64)
     assert img.size == (64, 64)
     assert img.mode == "RGBA"
+
+    tile_128 = ui.create_app_icon_image(128)
+    # Canonical Signal Orange dot sits in the top-right quadrant (~x=840/1024, y=180/1024)
+    dot_px = tile_128.getpixel((round(128 * 840 / 1024), round(128 * 180 / 1024)))
+    assert dot_px[0] > 210 and 90 < dot_px[1] < 145 and dot_px[2] < 60 and dot_px[3] > 240
+
+    mark = ui.create_fww_mark_image(48)
+    assert mark.mode == "RGBA"
+    assert mark.height == 48
+    assert mark.width > mark.height
+
+    theme = ui.build_fww_ctk_theme()
+    assert "CTkButton" in theme and "DropdownMenu" in theme
+    serialized = json.dumps(theme)
+    assert "#f0741f" in serialized and "#0e0d0c" in serialized
+    assert "#3A7EBF" not in serialized and "#1F538D" not in serialized
 
     empty_img = ui.create_empty_camera_icon(56)
     assert empty_img.size == (56, 56)

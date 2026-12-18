@@ -86,15 +86,17 @@ class TimelapseStudioApp(ctk.CTk):
         super().__init__()
         pt.refresh_windows_path()
 
+        self._temp_dir = Path(tempfile.gettempdir()) / "3d_printer_timelapse_studio"
+        self._temp_dir.mkdir(parents=True, exist_ok=True)
         ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("dark-blue")
+        ui.apply_fww_theme(self._temp_dir / "fww_theme.json")
 
         self.config_path = config_path
         self._ensure_config_exists()
         self.config_data = pt.load_config(self.config_path)
         self.profiles = ah.load_profiles(PROFILES_PATH)
 
-        self.title(APP_TITLE)
+        self.title(f"{APP_TITLE} — {ui.BRAND_NAME}")
         self.geometry("1360x840")
         self.minsize(1080, 680)
         self.configure(fg_color=ui.BG_BASE)
@@ -122,8 +124,6 @@ class TimelapseStudioApp(ctk.CTk):
         self._saved_capture_snapshot: dict[str, Any] = {}
         self._capture_dirty = False
 
-        self._temp_dir = Path(tempfile.gettempdir()) / "3d_printer_timelapse_studio"
-        self._temp_dir.mkdir(parents=True, exist_ok=True)
         self._apply_window_icon()
 
         self._header_icon_ref: ctk.CTkImage | None = None
@@ -186,13 +186,16 @@ class TimelapseStudioApp(ctk.CTk):
         self._build_status_bar()
         self._build_main_columns()
 
+    def _open_brand_website(self) -> None:
+        webbrowser.open(ui.BRAND_URL)
+
     def _build_header(self) -> None:
         hdr = ctk.CTkFrame(
             self,
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=12,
+            corner_radius=8,
         )
         hdr.grid(row=0, column=0, padx=14, pady=(10, 6), sticky="ew")
         hdr.grid_columnconfigure(0, weight=1)
@@ -200,28 +203,52 @@ class TimelapseStudioApp(ctk.CTk):
         left_box = ctk.CTkFrame(hdr, fg_color="transparent")
         left_box.grid(row=0, column=0, padx=14, pady=10, sticky="w")
 
-        icon_pil = ui.create_app_icon_image(64)
-        self._header_icon_ref = ctk.CTkImage(light_image=icon_pil, dark_image=icon_pil, size=(34, 34))
-        ctk.CTkLabel(left_box, image=self._header_icon_ref, text="").pack(side="left", padx=(0, 12))
+        icon_pil = ui.create_app_icon_image(96)
+        self._header_icon_ref = ctk.CTkImage(light_image=icon_pil, dark_image=icon_pil, size=(38, 38))
+        brand_logo_lbl = ctk.CTkLabel(left_box, image=self._header_icon_ref, text="", cursor="hand2")
+        brand_logo_lbl.pack(side="left", padx=(0, 12))
+        brand_logo_lbl.bind("<Button-1>", lambda _e: self._open_brand_website())
 
         title_col = ctk.CTkFrame(left_box, fg_color="transparent")
         title_col.pack(side="left")
+        title_top = ctk.CTkFrame(title_col, fg_color="transparent")
+        title_top.pack(anchor="w")
         ctk.CTkLabel(
-            title_col,
+            title_top,
             text=APP_TITLE,
             font=ui.ui_font(18, "bold"),
             text_color=ui.TEXT_PRIMARY,
-        ).pack(anchor="w")
+        ).pack(side="left")
+
+        brand_link = ctk.CTkButton(
+            title_top,
+            text=f"{ui.BRAND_LABEL} ↗",
+            width=142,
+            height=22,
+            fg_color=ui.BG_ELEVATED,
+            hover_color=ui.BTN_SECONDARY_HOVER,
+            border_width=1,
+            border_color=ui.BORDER_STRONG,
+            text_color=ui.ACCENT,
+            font=ui.mono_font(10, "bold"),
+            corner_radius=4,
+            command=self._open_brand_website,
+        )
+        brand_link.pack(side="left", padx=(10, 0))
+        brand_link.bind("<Enter>", lambda _e: brand_link.configure(border_color=ui.ACCENT, text_color=ui.ACCENT_HOVER))
+        brand_link.bind("<Leave>", lambda _e: brand_link.configure(border_color=ui.BORDER_STRONG, text_color=ui.ACCENT))
 
         self.lbl_output_path = ctk.CTkLabel(
             title_col,
             text=f"Output: {pt.expand_path(self.config_data['output']['base_dir'])}",
-            font=ui.ui_font(11),
-            text_color=ui.TEXT_SECONDARY,
+            font=ui.mono_font(10),
+            text_color=ui.TEXT_MUTED,
             cursor="hand2",
         )
-        self.lbl_output_path.pack(anchor="w")
+        self.lbl_output_path.pack(anchor="w", pady=(1, 0))
         self.lbl_output_path.bind("<Button-1>", lambda _e: self._open_output_folder())
+        self.lbl_output_path.bind("<Enter>", lambda _e: self.lbl_output_path.configure(text_color=ui.TEXT_PRIMARY))
+        self.lbl_output_path.bind("<Leave>", lambda _e: self.lbl_output_path.configure(text_color=ui.TEXT_MUTED))
 
         right_box = ctk.CTkFrame(hdr, fg_color="transparent")
         right_box.grid(row=0, column=1, padx=14, pady=10, sticky="e")
@@ -260,9 +287,9 @@ class TimelapseStudioApp(ctk.CTk):
             height=36,
             fg_color=ui.SUCCESS,
             hover_color=ui.SUCCESS_HOVER,
-            text_color=ui.TEXT_PRIMARY,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(13, "bold"),
-            corner_radius=8,
+            corner_radius=6,
             command=self.toggle_recording,
         )
         self.btn_record.pack(side="left")
@@ -278,6 +305,7 @@ class TimelapseStudioApp(ctk.CTk):
                 state="disabled",
                 fg_color=ui.BTN_SECONDARY,
                 hover_color=ui.BTN_SECONDARY,
+                text_color=ui.TEXT_SECONDARY,
             )
         elif running:
             self.btn_record.configure(
@@ -285,6 +313,7 @@ class TimelapseStudioApp(ctk.CTk):
                 state="normal",
                 fg_color=ui.DANGER,
                 hover_color=ui.DANGER_HOVER,
+                text_color=ui.TEXT_PRIMARY,
             )
         else:
             self.btn_record.configure(
@@ -292,6 +321,7 @@ class TimelapseStudioApp(ctk.CTk):
                 state="normal",
                 fg_color=ui.SUCCESS,
                 hover_color=ui.SUCCESS_HOVER,
+                text_color=ui.ACCENT_TEXT,
             )
 
     def _make_status_card(
@@ -307,7 +337,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=10,
+            corner_radius=6,
         )
         card.grid(row=0, column=col, padx=(0 if col == 0 else 6, 0), pady=0, sticky="ew")
         card.grid_columnconfigure(1, weight=1)
@@ -319,7 +349,7 @@ class TimelapseStudioApp(ctk.CTk):
             card,
             text=title,
             height=14,
-            font=ui.ui_font(10, "bold"),
+            font=ui.mono_font(10, "bold"),
             text_color=ui.TEXT_MUTED,
         )
         title_lbl.grid(row=0, column=1, padx=(0, 10), pady=(6, 0), sticky="w")
@@ -389,7 +419,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=12,
+            corner_radius=8,
         )
         left.grid(row=0, column=0, padx=(0, 10), sticky="nsew")
         left.grid_columnconfigure(0, weight=1)
@@ -459,6 +489,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=28,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(11, "bold"),
             command=self.refresh_preview_now,
         )
@@ -485,7 +516,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_WELL,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=10,
+            corner_radius=6,
         )
         self.preview_box.grid(row=1, column=0, padx=14, pady=0, sticky="nsew")
         self.preview_box.grid_propagate(False)
@@ -537,6 +568,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=32,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=self._run_test_snap_exif,
         ).pack(side="left")
@@ -558,7 +590,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_ELEVATED,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=8,
+            corner_radius=6,
         )
         exif_box.grid(row=3, column=0, padx=14, pady=(0, 12), sticky="ew")
         exif_box.grid_columnconfigure(0, weight=1)
@@ -613,14 +645,14 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_ELEVATED,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=8,
+            corner_radius=6,
         )
         tile.grid(row=0, column=col, padx=(0 if col == 0 else 6, 0), sticky="ew")
         ctk.CTkLabel(
             tile,
             text=label,
             height=14,
-            font=ui.ui_font(10, "bold"),
+            font=ui.mono_font(10, "bold"),
             text_color=ui.TEXT_MUTED,
         ).pack(anchor="w", padx=10, pady=(5, 0))
         val = ctk.CTkLabel(
@@ -648,7 +680,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=12,
+            corner_radius=8,
         )
         inspector.grid(row=0, column=0, pady=(0, 8), sticky="nsew")
         inspector.grid_columnconfigure(0, weight=1)
@@ -693,6 +725,7 @@ class TimelapseStudioApp(ctk.CTk):
         if name not in self.tab_frames:
             return
         self.seg_tabs.set(name)
+        ui.sync_segmented_text_colors(self.seg_tabs)
         for key, frame in self.tab_frames.items():
             if key == name:
                 frame.tkraise()
@@ -703,14 +736,14 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_ELEVATED,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=10,
+            corner_radius=6,
         )
         card.grid(row=row, column=0, padx=6, pady=pady, sticky="ew")
         card.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
             card,
             text=title.upper(),
-            font=ui.ui_font(10, "bold"),
+            font=ui.mono_font(10, "bold"),
             text_color=ui.TEXT_MUTED,
         ).grid(row=0, column=0, columnspan=4, padx=12, pady=(9, 4), sticky="w")
         return card
@@ -754,6 +787,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=34,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=self._launch_framing_scrcpy,
         ).grid(row=1, column=0, padx=12, pady=(2, 6), sticky="ew")
@@ -768,6 +802,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=34,
             fg_color=ui.SUCCESS,
             hover_color=ui.SUCCESS_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=self._run_test_snap_exif,
         )
@@ -816,6 +851,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=28,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(11, "bold"),
             command=self._install_gcam_apk_dialog,
         ).grid(row=0, column=0, padx=(0, 4), sticky="ew")
@@ -946,6 +982,8 @@ class TimelapseStudioApp(ctk.CTk):
             height=28,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
+            font=ui.ui_font(11, "bold"),
             command=self._push_xml_preset,
         ).grid(row=0, column=1, padx=4, sticky="ew")
         ctk.CTkButton(
@@ -1094,7 +1132,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=8,
+            corner_radius=6,
         )
         self.park_fields_frame.grid(row=5, column=0, padx=12, pady=(0, 8), sticky="ew")
         self.park_fields_frame.grid_columnconfigure((1, 3), weight=1)
@@ -1215,7 +1253,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_ELEVATED,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=10,
+            corner_radius=6,
         )
         footer.grid(row=1, column=0, padx=6, pady=(6, 4), sticky="ew")
         footer.grid_columnconfigure(0, weight=1)
@@ -1235,8 +1273,9 @@ class TimelapseStudioApp(ctk.CTk):
             height=36,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(13, "bold"),
-            corner_radius=8,
+            corner_radius=6,
             command=self._save_and_apply_settings,
         )
         self.btn_save_apply.grid(row=1, column=0, padx=12, pady=(2, 10), sticky="ew")
@@ -1311,10 +1350,12 @@ class TimelapseStudioApp(ctk.CTk):
 
     def _on_mode_segment_changed(self, label: str) -> None:
         self.var_mode.set(MODE_LABEL_TO_KEY.get(label, "layer"))
+        ui.sync_segmented_text_colors(self.seg_mode)
         self._sync_conditional_capture_fields()
 
     def _on_aspect_segment_changed(self, label: str) -> None:
         self.var_aspect.set(label)
+        ui.sync_segmented_text_colors(self.seg_aspect)
 
     def _on_park_toggled(self) -> None:
         self._sync_conditional_capture_fields()
@@ -1369,6 +1410,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=34,
             fg_color=ui.SUCCESS,
             hover_color=ui.SUCCESS_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=self._switch_to_wifi_adb,
         )
@@ -1413,6 +1455,8 @@ class TimelapseStudioApp(ctk.CTk):
             height=28,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
+            font=ui.ui_font(11, "bold"),
             command=self._open_wireless_pair_dialog,
         ).grid(row=0, column=2, padx=(4, 0), sticky="ew")
 
@@ -1461,6 +1505,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=32,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=self._save_and_test_moonraker,
         )
@@ -1527,7 +1572,7 @@ class TimelapseStudioApp(ctk.CTk):
             fg_color=ui.BG_SURFACE,
             border_width=1,
             border_color=ui.BORDER_SUBTLE,
-            corner_radius=12,
+            corner_radius=8,
         )
         log_frame.grid(row=1, column=0, sticky="ew")
         log_frame.grid_columnconfigure(0, weight=1)
@@ -1584,7 +1629,7 @@ class TimelapseStudioApp(ctk.CTk):
             text_color=ui.TEXT_SECONDARY,
             font=ui.mono_font(11),
             state="disabled",
-            corner_radius=8,
+            corner_radius=6,
         )
         self.txt_log.grid(row=1, column=0, padx=12, pady=(0, 10), sticky="ew")
         self._configure_log_tags()
@@ -1730,6 +1775,8 @@ class TimelapseStudioApp(ctk.CTk):
             self._suppress_dirty_trace = False
 
         self._sync_conditional_capture_fields()
+        ui.sync_segmented_text_colors(self.seg_mode)
+        ui.sync_segmented_text_colors(self.seg_aspect)
         parsed, err = ah.validate_capture_settings(self._collect_raw_capture_fields())
         if not err and parsed is not None:
             self._saved_capture_snapshot = copy.deepcopy(parsed)
@@ -1767,6 +1814,8 @@ class TimelapseStudioApp(ctk.CTk):
             self._suppress_dirty_trace = False
 
         self._sync_conditional_capture_fields()
+        ui.sync_segmented_text_colors(self.seg_mode)
+        ui.sync_segmented_text_colors(self.seg_aspect)
         self._refresh_dirty_indicator()
 
     def _on_profile_selected(self, name: str) -> None:
@@ -1794,7 +1843,7 @@ class TimelapseStudioApp(ctk.CTk):
         self._center_modal(dlg, 400, 175)
 
         card = ctk.CTkFrame(
-            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=10
+            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=8
         )
         card.pack(fill="both", expand=True, padx=14, pady=14)
 
@@ -1825,9 +1874,16 @@ class TimelapseStudioApp(ctk.CTk):
         btn_row = ctk.CTkFrame(card, fg_color="transparent")
         btn_row.pack(fill="x", padx=14, pady=(0, 12))
         btn_row.grid_columnconfigure((0, 1), weight=1)
-        ctk.CTkButton(btn_row, text="Save", height=32, fg_color=ui.ACCENT, hover_color=ui.ACCENT_HOVER, command=_ok).grid(
-            row=0, column=0, padx=(0, 6), sticky="ew"
-        )
+        ctk.CTkButton(
+            btn_row,
+            text="Save",
+            height=32,
+            fg_color=ui.ACCENT,
+            hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
+            font=ui.ui_font(12, "bold"),
+            command=_ok,
+        ).grid(row=0, column=0, padx=(0, 6), sticky="ew")
         ctk.CTkButton(
             btn_row,
             text="Cancel",
@@ -1998,7 +2054,7 @@ class TimelapseStudioApp(ctk.CTk):
         self._center_modal(dlg, 440, 190)
 
         card = ctk.CTkFrame(
-            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=10
+            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=8
         )
         card.pack(fill="both", expand=True, padx=14, pady=14)
 
@@ -2033,6 +2089,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=32,
             fg_color=ui.SUCCESS,
             hover_color=ui.SUCCESS_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=lambda: _pick("save"),
         ).grid(row=0, column=0, padx=(0, 5), sticky="ew")
@@ -2140,7 +2197,7 @@ class TimelapseStudioApp(ctk.CTk):
             self.btn_oled_toggle.configure(
                 text="OLED Screen: OFF",
                 fg_color=ui.ACCENT_SOFT,
-                hover_color=ui.ACCENT,
+                hover_color="#3a2314",
                 border_color=ui.ACCENT,
                 text_color=ui.INFO_TEXT,
             )
@@ -2518,7 +2575,7 @@ class TimelapseStudioApp(ctk.CTk):
         self._center_modal(dlg, 540, 320)
 
         card = ctk.CTkFrame(
-            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=12
+            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=8
         )
         card.pack(fill="both", expand=True, padx=14, pady=14)
 
@@ -2558,6 +2615,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=32,
             fg_color=ui.ACCENT,
             hover_color=ui.ACCENT_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(11, "bold"),
             command=lambda: webbrowser.open(BSG_GCAM_URL),
         ).grid(row=0, column=0, padx=(0, 6), sticky="ew")
@@ -2703,7 +2761,7 @@ class TimelapseStudioApp(ctk.CTk):
         self._center_modal(dlg, 460, 290)
 
         card = ctk.CTkFrame(
-            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=12
+            dlg, fg_color=ui.BG_SURFACE, border_width=1, border_color=ui.BORDER_SUBTLE, corner_radius=8
         )
         card.pack(fill="both", expand=True, padx=14, pady=14)
         card.grid_columnconfigure(1, weight=1)
@@ -2772,6 +2830,7 @@ class TimelapseStudioApp(ctk.CTk):
             height=32,
             fg_color=ui.SUCCESS,
             hover_color=ui.SUCCESS_HOVER,
+            text_color=ui.ACCENT_TEXT,
             font=ui.ui_font(12, "bold"),
             command=_submit,
         ).grid(row=0, column=0, padx=(0, 6), sticky="ew")
